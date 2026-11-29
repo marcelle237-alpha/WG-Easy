@@ -1,0 +1,13 @@
+{
+  "name": "WG Easy",
+  "short_name": "WG Easy",
+  "description": "Putzplan, Einkäufe und WG-Kosten einfach gemeinsam organisieren.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8f5",
+  "theme_color": "#f5f6f2",
+  "icons": [
+    { "src": "assets/wg-easy-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/wg-easy-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

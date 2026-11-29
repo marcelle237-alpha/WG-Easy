@@ -1,0 +1,24 @@
+CREATE TABLE residents (
+    id BIGSERIAL PRIMARY KEY,
+    email VARCHAR(80) NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    password_hash VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE grocery_items (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    quantity VARCHAR(80) NOT NULL,
+    added_by VARCHAR(100) NOT NULL,
+    purchased BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE expenses (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(120) NOT NULL,
+    amount NUMERIC(10,2) NOT NULL,
+    paid_by VARCHAR(100) NOT NULL,
+    expense_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
