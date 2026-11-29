@@ -19,9 +19,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    open-in-view: false
+    open-in-view: false 
   flyway:
     enabled: true
+    user: ${SPRING_FLYWAY_USER:wgeasy_migrator}
+    password: ${SPRING_FLYWAY_PASSWORD:}
 management:
   endpoints:
     web:

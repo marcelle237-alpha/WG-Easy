@@ -24,7 +24,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/wgeasy
       SPRING_DATASOURCE_USERNAME: wgeasy_app
-      SPRING_DATASOURCE_PASSWORD: ${App_DB_PASSWORD}
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD}
       SPRING_FLYWAY_USER: wgeasy_migrator
       SPRING_FLYWAY_PASSWORD: ${MIGRATOR_DB_PASSWORD}
       APP_CORS_ALLOWED_ORIGIN: "${APP_CORS_ALLOWED_ORIGIN:-http://localhost:4200},http://localhost:${WEB_PORT:-8081},http://127.0.0.1:${WEB_PORT:-8081}"
