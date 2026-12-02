@@ -27,17 +27,50 @@ Für „Passwort vergessen“ muss ein SMTP-Postfach eingerichtet sein. Trage Ho
 
 Die Datenbank liegt im benannten Volume `postgres_data` und übersteht Container-Neustarts. `docker compose down` stoppt die App, behält aber die Daten. `docker compose down -v` entfernt auch das Volume und alle gespeicherten Daten.
 
-## Auf einem Server veröffentlichen
+## Online-Deployment (Render + Neon)
 
-Das Repository kann auf einer Linux-VM oder einem Container-Host mit Docker Compose laufen. Projekt auf den Server kopieren, eine `.env` mit eigenem starkem Datenbankpasswort anlegen und `docker compose up --build -d` ausführen. Die Domain auf den Server zeigen lassen und HTTPS mit einem Reverse Proxy wie Caddy oder Traefik aktivieren. Frontend und API laufen hinter derselben Domain; Nginx leitet `/api` intern an Spring Boot weiter. Den Datenbankport nicht öffentlich freigeben und regelmäßige PostgreSQL-Backups einrichten.
+Die veröffentlichte Installation verwendet getrennte Render-Dienste für Frontend und Backend sowie eine PostgreSQL-Datenbank bei Neon:
 
-Jede WG kann ihr eigenes Konto und ihre WG auf derselben Installation erstellen. Einladungscodes sind WG-spezifisch. Eine WG kann mehrere Mitglieder enthalten, aber jedes Benutzerkonto kann gleichzeitig nur einer WG angehören.
+- **Frontend:** https://wg-easy-frontend.onrender.com
+- **Backend:** https://wg-easy-backend.onrender.com
+- **Backend-Healthcheck:** https://wg-easy-backend.onrender.com/actuator/health
 
-## Lokale Entwicklung
+Das Frontend wird über Nginx ausgeliefert. Nginx leitet `/api/` an das Spring-Boot-Backend weiter. Deshalb sollten API-Aufrufe im Browser und in API-Testprogrammen über die Frontend-Adresse erfolgen, zum Beispiel `https://wg-easy-frontend.onrender.com/api/tasks`. Der direkte Healthcheck des Backends ist unter der Backend-Adresse erreichbar.
 
-PostgreSQL starten: `docker compose up database -d`. Im Ordner `backend` mit Java 21 und Maven `mvn spring-boot:run` ausführen. Spring Boot lädt die Datenbankwerte aus der `.env` im Projektordner, auch wenn du den Befehl im Ordner `backend` startest. Im Ordner `frontend` `npm install` und danach `npm start` ausführen. Angular läuft unter `http://localhost:4200` und leitet API-Aufrufe über `proxy.conf.json` an das lokale Backend auf Port 8080 weiter. Wenn du Spring Boot stattdessen über Docker Compose startest, ruf die App unter `http://localhost:8081` auf; dort übernimmt Nginx das API-Routing.
+### Wichtige Backend-Umgebungsvariablen
 
-## API-Überblick
+Die Werte werden in Render unter **Environment** konfiguriert. Geheimnisse gehören ausschließlich in die geschützte Environment-Konfiguration und niemals in das Git-Repository oder in diese README.
+
+- `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`: Verbindung zur Neon-Datenbank.
+- `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD`: Datenbankkonto für Flyway-Migrationen.
+- `APP_PUBLIC_URL`: öffentliche Adresse, die in Passwort-Reset-Links verwendet wird.
+- `APP_CORS_ALLOWED_ORIGIN`: tatsächliche öffentliche Frontend-Adresse, aktuell `https://wg-easy-frontend.onrender.com`.
+- `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`: Session-Cookie nur über HTTPS senden.
+- `SERVER_SERVLET_SESSION_COOKIE_HTTP_ONLY=true`: Session-Cookie nicht für JavaScript zugänglich machen.
+- `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE=lax`: SameSite-Verhalten des Session-Cookies.
+- `MANAGEMENT_HEALTH_MAIL_ENABLED=false`: verhindert, dass die Mail-Komponente den Healthcheck unnötig beeinflusst, wenn SMTP nicht eingerichtet ist.
+
+Bei kostenlosen Hosting-Tarifen können Dienste nach einer Inaktivitätszeit schlafen gehen. Der erste Aufruf danach kann deshalb deutlich länger dauern, während der Dienst wieder startet. Kostenlose Tarife haben außerdem Nutzungs- und Ressourcenlimits; die aktuellen Bedingungen des Hosting-Anbieters sollten geprüft werden.
+
+## API testen
+
+Die API kann beispielsweise mit Thunder Client in Visual Studio Code getestet werden.
+
+1. In Thunder Client eine neue Anfrage erstellen.
+2. Als URL die **Frontend-Adresse** verwenden, z. B. `https://wg-easy-frontend.onrender.com/api/tasks`.
+3. Für geschützte Endpunkte zuerst in der Web-App anmelden.
+4. Die Session wird über das Cookie `JSESSIONID` erkannt. Thunder Client teilt Cookies nicht automatisch mit Chrome. Für einen manuellen Test kann der Session-Cookie lokal in Thunder Client gesetzt werden.
+5. Schreibende Anfragen (`POST`, `PATCH`, `DELETE`) benötigen zusätzlich einen gültigen CSRF-Token. `GET /api/auth/csrf` liefert den Token und den zugehörigen Headernamen; das Cookie `XSRF-TOKEN` und der passende Request-Header müssen zusammengehören.
+
+**Sicherheit:** `JSESSIONID`, `XSRF-TOKEN`, Passwörter und Datenbank-Zugangsdaten sind vertraulich. Niemals in Git committen, in Screenshots zeigen oder an andere Personen senden. Eine kopierte Session kann bis zum Logout, zum Ablauf oder zur serverseitigen Ungültigmachung der Sitzung Zugriff ermöglichen. Für längere oder automatisierte API-Integrationen sollte eine dafür vorgesehene Authentifizierung entworfen werden, statt Browser-Sessions manuell zu kopieren.
+
+### Geprüfte Endpunkte
+
+- `GET /actuator/health` — Healthcheck; bei erfolgreichem Start wird `UP` zurückgegeben.
+- `GET /api/auth/me` — liefert das angemeldete Profil; ohne gültige Session ist `401 Unauthorized` zu erwarten.
+- `GET /api/tasks` — liefert die Aufgabenliste der eigenen WG; eine leere Liste `[]` ist eine gültige Antwort, wenn noch keine Aufgaben vorhanden sind.
+
+### API-Überblick
 
 Geschützte Endpunkte verwenden eine Login-Session. Nach der Anmeldung müssen Mitglieder einer WG angehören, bevor sie Haushaltsdaten abrufen.
 
@@ -49,7 +82,7 @@ Geschützte Endpunkte verwenden eine Login-Session. Nach der Anmeldung müssen M
 | POST | `/api/auth/password-reset/request` | Passwort-Reset-Link per E-Mail anfordern (SMTP erforderlich) |
 | POST | `/api/auth/password-reset/confirm` | Passwort mit einem gültigen Reset-Token ändern |
 | GET | `/api/auth/me` | Profil und WG-Zugehörigkeit laden |
-| GET | `/api/auth/csrf` | CSRF-Cookie initialisieren |
+| GET | `/api/auth/csrf` | CSRF-Cookie und Token initialisieren |
 | PATCH | `/api/auth/profile` | Anzeigenamen ändern |
 | PATCH | `/api/auth/password` | Passwort aktualisieren |
 | POST | `/api/houses` | WG gründen |
@@ -70,4 +103,9 @@ Geschützte Endpunkte verwenden eine Login-Session. Nach der Anmeldung müssen M
 | DELETE | `/api/expenses/{id}` | Ausgabe entfernen |
 | GET | `/actuator/health` | Healthcheck |
 
+## Lokale Entwicklung
+
+PostgreSQL starten: `docker compose up database -d`. Im Ordner `backend` mit Java 21 und Maven `mvn spring-boot:run` ausführen. Spring Boot lädt die Datenbankwerte aus der `.env` im Projektordner, auch wenn du den Befehl im Ordner `backend` startest. Im Ordner `frontend` `npm install` und danach `npm start` ausführen. Angular läuft unter `http://localhost:4200` und leitet API-Aufrufe über `proxy.conf.json` an das lokale Backend auf Port 8080 weiter. Wenn du Spring Boot stattdessen über Docker Compose startest, ruf die App unter `http://localhost:8081` auf; dort übernimmt Nginx das API-Routing.
+
 Flyway verwaltet Schemaänderungen versioniert. Hibernate validiert das Datenbankschema beim Start.
+
